@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Visibility &amp; Conversion Audit — 12-point report in 90 seconds</title>
+<meta name="description" content="Find out why AI search and customers skip your website. A 12-point audit with competitor comparison and a 1-hour fix checklist, delivered as a downloadable report. $29.">
+<style>
+:root{--ink:#0f172a;--muted:#475569;--line:#e2e8f0;--brand:#0284c7;--brand2:#0ea5e9}
+*{box-sizing:border-box}body{margin:0;font:16px/1.6 system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:#f8fafc}
+.wrap{max-width:960px;margin:0 auto;padding:0 20px}
+nav{display:flex;align-items:center;justify-content:space-between;padding:18px 0;border-bottom:1px solid var(--line)}
+.logo{font-weight:800;letter-spacing:-.02em}.logo span{color:var(--brand)}
+.hero{text-align:center;padding:58px 0 34px}
+.tag{display:inline-block;background:#e0f2fe;color:#0369a1;font-size:12px;font-weight:700;letter-spacing:.08em;padding:6px 12px;border-radius:99px;text-transform:uppercase}
+h1{font-size:clamp(32px,5vw,52px);line-height:1.12;letter-spacing:-.03em;margin:18px 0 14px}
+h1 em{font-style:normal;color:var(--brand)}
+.lead{font-size:18px;color:var(--muted);max-width:660px;margin:0 auto 28px}
+.box{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 8px 30px rgba(15,23,42,.06);max-width:680px;margin:0 auto}
+input[type=url]{width:100%;padding:14px 16px;border:1px solid #cbd5e1;border-radius:10px;font-size:16px}
+.row{display:flex;gap:10px;margin-top:12px}
+button{background:var(--brand);color:#fff;border:0;border-radius:10px;padding:13px 22px;font-size:15px;font-weight:700;cursor:pointer}
+button:hover{background:#0369a1}button.alt{background:#0f172a}button:disabled{opacity:.6;cursor:wait}
+.hint{font-size:13px;color:#64748b;margin:10px 0 0}
+#result{display:none;margin-top:22px;text-align:left}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin:34px 0}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px}
+.card h3{margin:0 0 8px;font-size:17px}.card p{margin:0;color:var(--muted);font-size:14px}
+.score{font-size:30px;font-weight:800;color:var(--brand)}
+.issue{border-left:3px solid #f59e0b;padding:8px 12px;margin:10px 0;background:#fffbeb;border-radius:0 8px 8px 0;font-size:14px}
+.issue.fail{border-color:#dc2626;background:#fef2f2}
+section{padding:30px 0;border-top:1px solid var(--line)}
+h2{font-size:24px;letter-spacing:-.02em;margin:0 0 14px}
+ul{padding-left:20px}li{margin:6px 0}
+.prices{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin-top:18px}
+.price{background:#fff;border:1px solid var(--line);border-radius:14px;padding:24px}
+.price.best{border:2px solid var(--brand)}.price .num{font-size:34px;font-weight:800}
+.faq details{border-bottom:1px solid var(--line);padding:12px 0}summary{cursor:pointer;font-weight:600}
+footer{color:#64748b;font-size:13px;text-align:center;padding:36px 0}
+.err{color:#b91c1c;font-size:14px;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav><div class="logo">Visibility<span>Audit</span></div><a href="#pricing" style="color:var(--brand);font-weight:600;text-decoration:none">Get the report →</a></nav>
+
+<div class="hero">
+  <div class="tag">Live web data · Instant digital report</div>
+  <h1>Your website is invisible to <em>AI search</em>.<br>Here's the 12-point fix.</h1>
+  <p class="lead">See exactly what stops AI assistants and customers from finding and choosing your business — plus a prioritized 1-hour fix checklist. No calls, no agency retainers.</p>
+  <div class="box">
+    <input id="url" type="url" placeholder="https://yourbusiness.com" aria-label="Website URL">
+    <div class="row">
+      <button id="btn" onclick="preview()">Run free quick check</button>
+      <button id="buy" class="alt" onclick="buy('single')" disabled>Get full report — $29</button>
+    </div>
+    <p class="hint">Free check shows your score and top 3 issues. No login required.</p>
+    <div id="err" class="err"></div>
+    <div id="result"></div>
+  </div>
+</div>
+
+<div class="grid">
+  <div class="card"><h3>AI entity &amp; answerability</h3><p>Can assistants identify your business, services and location from your page — and quote it as an answer?</p></div>
+  <div class="card"><h3>Schema &amp; metadata</h3><p>Exact missing LocalBusiness, Service and FAQ markup, plus title and description fixes.</p></div>
+  <div class="card"><h3>Conversion friction</h3><p>CTA placement, contact and trust signals, mobile readiness and page weight basics.</p></div>
+  <div class="card"><h3>Competitor snapshot</h3><p>2–3 local competitors scored on the same 12 checks, with ready-to-use AI coding prompts.</p></div>
+</div>
+
+<section id="pricing">
+  <h2>One report. Actionable today.</h2>
+  <div class="prices">
+    <div class="price best"><div class="num">$29</div><strong>12-Point Audit</strong><ul>
+      <li>Full scored 12-point report</li><li>Competitor snapshot</li><li>1-hour &amp; 1-day fix list</li>
+      <li>Copy-paste prompts for your developer</li><li>Printable / PDF-ready</li></ul>
+      <button onclick="buy('single')">Buy 12-Point Audit</button>
+    </div>
+    <div class="price"><div class="num">$79</div><strong>3-Page Deep Audit + Recheck</strong><ul>
+      <li>Up to 3 key pages</li><li>Deeper competitor breakdown</li><li>30-day automated recheck</li>
+      <li>Everything in the $29 report</li></ul>
+      <button onclick="buy('deep')">Buy Deep Audit</button>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>What you get</h2>
+  <ul><li>A downloadable, self-serve digital report — not a consultation or client service.</li>
+  <li>Built with live website data from Context.dev (scraping, URL mapping, brand and web search).</li>
+  <li>Plain-English fixes you can hand to any developer or AI coding tool.</li>
+  <li>If a site cannot be scanned, you get a full refund.</li></ul>
+</section>
+
+<section class="faq">
+  <h2>FAQ</h2>
+  <details><summary>What do I need to provide?</summary><p>Just your website URL. No logins, no access, no calls.</p></details>
+  <details><summary>How long does it take?</summary><p>About 60–90 seconds after payment. Your report opens directly in the browser and can be saved as PDF.</p></details>
+  <details><summary>Is this manual consulting?</summary><p>No. It is an automated digital report delivered immediately.</p></details>
+</section>
+<footer>Independent digital product · Powered by Context.dev · Questions: use the contact email on your receipt</footer>
+</div>
+
+<script>
+let lastToken = null;
+async function preview(){
+  const url = document.getElementById('url').value.trim();
+  document.getElementById('err').textContent = '';
+  const btn = document.getElementById('btn'); btn.disabled = true; btn.textContent = 'Scanning...';
+  try{
+    const r = await fetch('/api/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url})});
+    const d = await r.json();
+    if(!r.ok) throw new Error(d.detail || 'Scan failed');
+    lastToken = d.token;
+    document.getElementById('buy').disabled = false;
+    const issues = (d.top_issues||[]).map(c=>`<div class="issue ${c.status==='fail'?'fail':''}"><strong>${c.title} (${c.status.toUpperCase()})</strong><br>${c.detail}</div>`).join('');
+    document.getElementById('result').innerHTML = `<div class="card"><div class="score">${d.score}/100 · ${d.grade}</div>
+      <p class="hint">Top issues found on ${d.domain}:</p>${issues}
+      <p class="hint">Unlock all 12 checks, competitor snapshot and fix prompts with the full report.</p></div>`;
+    document.getElementById('result').style.display='block';
+  }catch(e){ document.getElementById('err').textContent = e.message; }
+  finally{ btn.disabled=false; btn.textContent='Run free quick check'; }
+}
+async function buy(plan){
+  const url = document.getElementById('url').value.trim();
+  document.getElementById('err').textContent='';
+  if(!url){ document.getElementById('err').textContent='Enter your website URL first.'; return; }
+  const r = await fetch('/api/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url,plan})});
+  const d = await r.json();
+  if(!r.ok){ document.getElementById('err').textContent = d.detail || 'Checkout error'; return; }
+  if(d.checkout_url){ window.location.href = d.checkout_url; }
+  else { window.location.href = '/demo-report?url=' + encodeURIComponent(url); }
+}
+document.getElementById('url').addEventListener('keydown',e=>{if(e.key==='Enter')preview();});
+</script>
+</body></html>
