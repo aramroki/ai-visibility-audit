@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import base64
 import csv
 import hashlib
 import hmac
 import io
 import json
 import os
+import re
 import secrets
 import time
 from pathlib import Path
@@ -42,7 +44,32 @@ def dodo_config():
     return key, host
 
 
-def rate_limit(request: Request, max_per_hour: int = 12):
+def safe_url(url: str) -> str:
+    """Basic guard against oversized input and internal/metadata hosts."""
+    import ipaddress
+    import urllib.parse
+    u = (url or "").strip()
+    if not u or len(u) > 500:
+        raise HTTPException(400, "Please enter a website URL under 500 characters.")
+    if not re.match(r"^https?://", u, re.I):
+        u = "https://" + u
+    host = (urllib.parse.urlparse(u).hostname or "").lower()
+    if not host or "." not in host:
+        raise HTTPException(400, "That doesn't look like a valid website URL.")
+    blocked = ("localhost", "127.0.0.1", "0.0.0.0", "::1", "169.254.169.254")
+    if host in blocked or host.endswith(".local") or host.startswith(("10.", "192.168.", "169.254.")) \
+            or host.startswith("172.") and 16 <= int(host.split(".")[1] or 0) <= 31:
+        raise HTTPException(400, "Public websites only.")
+    try:
+        ip = ipaddress.ip_address(host)
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
+            raise HTTPException(400, "Public websites only.")
+    except ValueError:
+        pass
+    return u
+
+
+def rate_limit(request: Request, max_per_hour: int = 8):
     ip = request.client.host if request.client else "unknown"
     now = time.time()
     bucket = [t for t in _RATE.get(ip, []) if now - t < 3600]
@@ -70,8 +97,9 @@ def health():
 @app.post("/api/preview")
 def preview(req: CheckRequest, request: Request):
     rate_limit(request)
+    url = safe_url(req.url)
     try:
-        audit = run_audit(req.url)
+        audit = run_audit(url)
     except ValueError as e:
         raise HTTPException(400, str(e))
     except RuntimeError as e:
@@ -97,7 +125,9 @@ def _token(url: str, plan: str) -> str:
 
 @app.post("/api/checkout")
 def checkout(req: CheckRequest, request: Request):
-    rate_limit(request, 20)
+    rate_limit(request, 12)
+    url = safe_url(req.url)
+    req = CheckRequest(url=url, plan=req.plan)
     key, host = dodo_config()
     product_id = os.getenv("DODO_PRODUCT_DEEP" if req.plan == "deep" else "DODO_PRODUCT_SINGLE", "").strip()
     if not key or not product_id:
@@ -119,30 +149,67 @@ def checkout(req: CheckRequest, request: Request):
     if r.status_code >= 400:
         raise HTTPException(502, f"Dodo checkout error {r.status_code}: {r.text[:200]}")
     data = r.json()
-    return {"mode": "live", "checkout_url": data.get("checkout_url"), "token": token, "session_id": data.get("session_id")}
+    sid = data.get("session_id")
+    if sid:
+        _ORDERS[f"_session_{sid}"] = {"token": token}
+        save_orders()
+    return {"mode": "live", "checkout_url": data.get("checkout_url"), "token": token, "session_id": sid}
+
+
+def _verify_standard_webhook(raw: bytes, headers) -> bool:
+    """Standard Webhooks spec used by Dodo Payments."""
+    secret = os.getenv("DODO_WEBHOOK_SECRET", "").strip()
+    if not secret:
+        return True  # not configured yet (test/demo)
+    wid = headers.get("webhook-id", "")
+    ts = headers.get("webhook-timestamp", "")
+    sig_header = headers.get("webhook-signature", "")
+    if not (wid and ts and sig_header):
+        return False
+    try:
+        if abs(time.time() - int(ts)) > 300:
+            return False
+    except ValueError:
+        return False
+    key = secret[6:] if secret.startswith("whsec_") else secret
+    try:
+        signing_key = base64.b64decode(key)
+    except Exception:
+        signing_key = key.encode()
+    signed_content = f"{wid}.{ts}.".encode() + raw
+    expected = base64.b64encode(hmac.new(signing_key, signed_content, hashlib.sha256).digest()).decode()
+    return any(hmac.compare_digest(expected, part.split(",", 1)[1].strip())
+               for part in sig_header.split() if part.startswith("v1,"))
 
 
 @app.post("/api/webhook/dodo")
 async def dodo_webhook(request: Request):
     raw = await request.body()
-    secret = os.getenv("DODO_WEBHOOK_SECRET", "").strip()
-    if secret:
-        sig = request.headers.get("dodo-signature", "")
-        expected = hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
-        if not hmac.compare_digest(sig, expected):
-            raise HTTPException(401, "Invalid webhook signature")
+    if not _verify_standard_webhook(raw, request.headers):
+        raise HTTPException(401, "Invalid webhook signature")
     try:
         event = json.loads(raw.decode("utf-8", "ignore"))
     except Exception:
         raise HTTPException(400, "Invalid JSON")
+    wid = request.headers.get("webhook-id", "")
+    if wid and wid in _ORDERS.get("_processed_webhooks", {}):
+        return {"ok": True, "duplicate": True}
     data = event.get("data") or {}
     meta = data.get("metadata") or {}
     token = meta.get("audit_token")
+    if not token:
+        for sid_key in ("checkout_session_id", "session_id"):
+            sid = data.get(sid_key)
+            if sid and f"_session_{sid}" in _ORDERS:
+                token = _ORDERS[f"_session_{sid}"]["token"]
+                break
     status = str(event.get("type") or data.get("status") or "")
-    if token and token in _ORDERS and any(s in status.lower() for s in ("succeeded", "paid", "payment.succeeded")):
+    if token and token in _ORDERS and any(s in status.lower() for s in ("succeeded", "paid")):
         _ORDERS[token]["status"] = "paid"
         _ORDERS[token]["payment_id"] = data.get("payment_id") or data.get("id")
-        save_orders()
+    if wid:
+        _ORDERS.setdefault("_processed_webhooks", {})[wid] = time.time()
+    save_orders()
     return {"ok": True}
 
 
@@ -180,6 +247,19 @@ def _admin_auth(request: Request):
         raise HTTPException(403, "Set ADMIN_TOKEN to access admin from the internet")
 
 
+@app.get("/sitemap.xml")
+def sitemap(request: Request):
+    base = os.getenv("PUBLIC_BASE_URL", str(request.base_url).rstrip("/"))
+    xml = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>{base}/</loc></url><url><loc>{base}/refund</loc></url><url><loc>{base}/privacy</loc></url></urlset>'
+    return Response(content=xml, media_type="application/xml")
+
+
+@app.get("/robots.txt")
+def robots(request: Request):
+    base = os.getenv("PUBLIC_BASE_URL", str(request.base_url).rstrip("/"))
+    return Response(content=f"User-agent: *\nAllow: /\nSitemap: {base}/sitemap.xml\n", media_type="text/plain")
+
+
 @app.get("/refund", response_class=HTMLResponse)
 def refund():
     return HTMLResponse("""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Refund policy</title>
@@ -203,12 +283,13 @@ Audit results and anonymized transaction records (order ID, date, amount, fees) 
 @app.get("/admin", response_class=HTMLResponse)
 def admin(request: Request):
     _admin_auth(request)
-    paid = [o for o in _ORDERS.values() if o.get("status") == "paid"]
+    orders = {k: v for k, v in _ORDERS.items() if not k.startswith("_")}
+    paid = [o for o in orders.values() if o.get("status") == "paid"]
     revenue = sum(79 if o.get("plan") == "deep" else 29 for o in paid)
     rows = "".join(
         f"<tr><td>{o.get('created', 0):.0f}</td><td>{o.get('url', '')}</td><td>{o.get('plan', '')}</td>"
         f"<td>{o.get('status', '')}</td><td>{o.get('payment_id', '')}</td></tr>"
-        for o in sorted(_ORDERS.values(), key=lambda x: x.get("created", 0), reverse=True)
+        for o in sorted(orders.values(), key=lambda x: x.get("created", 0), reverse=True)
     )
     return f"""<!doctype html><html><head><meta charset="utf-8"><title>Hackmas orders</title>
 <style>body{{font:15px system-ui;padding:24px;max-width:1000px;margin:auto}}table{{border-collapse:collapse;width:100%}}
@@ -227,6 +308,8 @@ def admin_export(request: Request):
     w = csv.writer(buf)
     w.writerow(["token", "created_epoch", "site_url", "plan", "status", "payment_id"])
     for token, o in _ORDERS.items():
+        if token.startswith("_"):
+            continue
         w.writerow([token, o.get("created", ""), o.get("url", ""), o.get("plan", ""), o.get("status", ""), o.get("payment_id", "")])
     return Response(content=buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": "attachment; filename=hackmas-orders.csv"})
 

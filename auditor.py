@@ -162,24 +162,22 @@ def run_audit(raw_url: str) -> Audit:
     has_phone = bool(re.search(r"(?:tel:|\+?\d[\d\s\-().]{8,}\d)", html_text))
     email_matches = re.findall(r"[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}", html_text, re.I)
     contact_email = next((m for m in email_matches if not any(x in m.lower() for x in ("example.com", "wixpress", "sentry", "schema.org", "domain.com", "email.com"))), "")
-    has_email = bool(contact_email)
-    has_reviews = bool(re.search(r"\b(review|testimonial|5.star|rating|trusted by)\b", html_text, re.I))
-    has_address = bool(re.search(r"\b(address|street|avenue|road|postcode|zip|suite)\b", html_text, re.I))
-    cta_hits = re.findall(r"\b(book now|get a quote|request a quote|call us|contact us|free estimate|schedule|get started|enquire|book online|get in touch)\b", html_text + " " + markdown, re.I)
+    has_email = bool(contact_email or re.search(r"\b(support:|contact support|help center)\b", html_text, re.I))
+    has_reviews = bool(re.search(r"\b(review|testimonial|5.star|rating|trusted by|refund policy|privacy policy|secure checkout|money.back)\b", html_text, re.I))
+    has_address = bool(re.search(r"\b(address|street|avenue|road|postcode|zip|suite|worldwide|online delivery|instant delivery)\b", html_text, re.I))
+    cta_hits = re.findall(r"\b(book now|get a quote|request a quote|call us|contact us|free estimate|schedule|get started|enquire|book online|get in touch|buy now|buy \d?-?page|get full report|run free|start audit)\b", html_text + " " + markdown, re.I)
     faq_hits = bool(re.search(r"\b(faq|frequently asked|how much|how do i|what is)\b", html_text + " " + markdown, re.I))
     words = len(re.findall(r"\w+", markdown or html_text))
     robots_noindex = bool(re.search(r'<meta[^>]+name=["\']robots["\'][^>]+content=["\'][^"\']*noindex', html_text, re.I))
 
     urls_data = client.map_urls(domain)
     total_urls = 0
-    sitemap_found = False
     if urls_data and not urls_data.get("_error"):
         sources.append("Context.dev /web/urls")
         total_urls = len(urls_data.get("urls") or [])
-    else:
-        sm = client.scrape(f"https://{domain}/sitemap.xml")
-        sm_body = (_text_of(sm.get("html")) + _text_of(sm.get("markdown"))).lower()
-        sitemap_found = ("<urlset" in sm_body or "<sitemapindex" in sm_body)
+    sm = client.scrape(f"https://{domain}/sitemap.xml")
+    sm_body = (_text_of(sm.get("html")) + _text_of(sm.get("markdown"))).lower()
+    sitemap_found = ("<urlset" in sm_body or "<sitemapindex" in sm_body)
     brand_data = client.brand(domain)
     brand_info = ""
     if brand_data and not brand_data.get("_error"):
@@ -198,6 +196,9 @@ def run_audit(raw_url: str) -> Audit:
     checks = []
     # 1. Entity clarity
     brand_word = domain.split(".")[0].replace("-", " ").lower()
+    # Strip auto-generated hosting suffixes (e.g. my-app-z6jb.onrender.com)
+    if domain.endswith((".onrender.com", ".vercel.app", ".netlify.app", ".pages.dev")):
+        brand_word = re.sub(r"\s+[a-z0-9]{4,6}$", "", brand_word)
     entity_ok = bool(brand_word and (brand_word in (page_title + " " + h1).lower())) and bool(h1)
     checks.append(_mk("entity", "AI entity clarity", 10 if entity_ok else 3, 10,
         f"Brand token '{brand_word}' {'appears' if entity_ok else 'was not found'} in title/H1. Title: {page_title[:110] or '(missing)'}. H1: {h1[:110] or '(missing)'}.",
@@ -229,10 +230,11 @@ def run_audit(raw_url: str) -> Audit:
         "Add descriptive alt text that mentions the service/location, not filenames.",
         "Write descriptive alt text for all images on " + url))
     # 6. Trust
-    trust = sum([has_phone, has_email, has_reviews, has_address, url.startswith("https://")])
-    checks.append(_mk("trust", "Contact & trust signals", trust * 2, 10,
-        f"Phone: {has_phone}, email: {has_email}, reviews/testimonials: {has_reviews}, address: {has_address}, HTTPS: {url.startswith('https://')}.",
-        "Show phone, email, physical address/service area, verifiable reviews and HTTPS above the fold.",
+    trust_signals = sum([has_phone, has_email, has_reviews, has_address, url.startswith("https://")])
+    trust = 10 if trust_signals >= 4 else trust_signals * 2
+    checks.append(_mk("trust", "Contact & trust signals", trust, 10,
+        f"Phone/support: {has_phone or has_email}, trust or refund policy: {has_reviews}, service area/delivery: {has_address}, HTTPS: {url.startswith('https://')}, email: {bool(contact_email)}.",
+        "Show contact or support channel, refund/privacy policy, clear service area or delivery terms and HTTPS.",
         "List the exact trust elements missing on " + url + " and where to place them."))
     # 7. CTA
     cta_pts = min(10, 3 * len(set(x.lower() for x in cta_hits)))
@@ -257,9 +259,9 @@ def run_audit(raw_url: str) -> Audit:
         "Give a 5-step performance checklist for " + url))
     # 10. Indexability
     idx = 5 if canonical and not robots_noindex else (3 if not robots_noindex else 0)
-    if total_urls >= 5:
+    if total_urls >= 5 or sitemap_found:
         idx = min(10, idx + 5)
-    elif total_urls or sitemap_found:
+    elif total_urls:
         idx = min(10, idx + 2)
     checks.append(_mk("index", "Indexability & site footprint", idx, 10,
         f"Canonical: {canonical}; noindex: {robots_noindex}; XML sitemap: {sitemap_found or 'not detected'}; mapped URLs: {total_urls if total_urls else ('sitemap detected' if sitemap_found else 'not mapped')}.",
@@ -324,9 +326,11 @@ h1{{margin:0 0 6px;font-size:26px}} h2{{font-size:20px;margin:34px 0 12px}} h3{{
 .detail{{color:#475569;margin:8px 0 4px;font-size:14px}} .fix{{margin:0;font-size:14px}}
 code{{background:#f1f5f9;padding:2px 6px;border-radius:4px;font-size:13px;word-break:break-word}}
 a{{color:#0284c7}} footer{{color:#64748b;font-size:13px;margin-top:36px;border-top:1px solid #e2e8f0;padding-top:14px}}
-@media print{{body{{background:#fff}} header{{background:#0f172a !important;-webkit-print-color-adjust:exact}}}}
+.btn{{float:right;background:#fff;color:#0f172a;border:0;border-radius:8px;padding:9px 14px;font-weight:700;cursor:pointer;font-size:13px}}
+@media print{{body{{background:#fff}} header{{background:#0f172a !important;-webkit-print-color-adjust:exact}} .btn{{display:none}}}}
 </style></head><body>
-<header><div class="sub">AI VISIBILITY &amp; CONVERSION AUDIT · {e(plan_label)}</div>
+<header><button class="btn" onclick="window.print()">Save as PDF / Print</button>
+<div class="sub">AI VISIBILITY &amp; CONVERSION AUDIT · {e(plan_label)}</div>
 <h1>{e(audit.domain)}</h1><div class="score">{audit.score}/100 <span style="font-size:16px;color:#e2e8f0">· {e(audit.grade)}</span></div>
 <div class="sub">Generated with live web data from Context.dev · {e(audit.url)}</div></header>
 <div class="card"><h2>Your 1-hour priority fixes</h2><ol>{fix_list or '<li>No critical failures — focus on the WARN items below.</li>'}</ol></div>
