@@ -249,12 +249,18 @@ def report(token: str):
     return HTMLResponse(render_report(audit, plan))
 
 
+@app.get("/sample-report", response_class=HTMLResponse)
+def sample_report():
+    """Always-available static sample report (no API call, no credit use)."""
+    return HTMLResponse((STATIC_DIR / "sample-report.html").read_text(encoding="utf-8"))
+
+
 @app.get("/demo-report", response_class=HTMLResponse)
 def demo_report(url: str = "https://example.com"):
     try:
         audit = run_audit(url)
-    except (ValueError, RuntimeError) as e:
-        raise HTTPException(400, str(e))
+    except (ValueError, RuntimeError):
+        return sample_report()
     return HTMLResponse(render_report(audit, "single"))
 
 
@@ -269,7 +275,7 @@ def _admin_auth(request: Request):
 @app.get("/sitemap.xml")
 def sitemap(request: Request):
     base = os.getenv("PUBLIC_BASE_URL", str(request.base_url).rstrip("/"))
-    xml = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>{base}/</loc></url><url><loc>{base}/refund</loc></url><url><loc>{base}/privacy</loc></url></urlset>'
+    xml = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>{base}/</loc></url><url><loc>{base}/refund</loc></url><url><loc>{base}/privacy</loc></url><url><loc>{base}/terms</loc></url><url><loc>{base}/sample-report</loc></url></urlset>'
     return Response(content=xml, media_type="application/xml")
 
 
@@ -285,18 +291,34 @@ def refund():
 <style>body{font:16px/1.6 system-ui;max-width:700px;margin:40px auto;padding:0 20px;color:#0f172a}</style></head><body>
 <h1>Refund policy</h1><p>If our automated scan cannot produce a complete 12-point report for the submitted URL,
 we issue a full refund. Because the report is generated and delivered immediately after payment, all other sales are final.
-Contact the support address printed on your receipt and include your order ID.</p>
-<p><a href="/">Back to the audit</a></p></body></html>""")
+For help before or after buying, message <strong>@ArOk430039 on X</strong> or use the support address printed on your receipt and include your order ID.</p>
+<p><a href="/">Back to the audit</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a></p></body></html>""")
 
 
 @app.get("/privacy", response_class=HTMLResponse)
 def privacy():
     return HTMLResponse("""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Privacy policy</title>
 <style>body{font:16px/1.6 system-ui;max-width:700px;margin:40px auto;padding:0 20px;color:#0f172a}</style></head><body>
-<h1>Privacy policy</h1><p>We process only the website URL you submit and the payment confirmation from our payment provider.
-We do not store customer personal data in the audit tool; payment details are handled exclusively by Dodo Payments.
-Audit results and anonymized transaction records (order ID, date, amount, fees) are kept for contest verification.</p>
-<p><a href="/">Back to the audit</a></p></body></html>""")
+<h1>Privacy policy</h1>
+<p><strong>Seller:</strong> AI Visibility Audit, operated by Amir Aitkhozhin (individual, Kazakhstan).</p>
+<p><strong>What we collect:</strong> only the website URL you enter and basic payment confirmation from our payment provider (order ID, amount, date). We do not ask for your email address and we do not store card details — payments are handled entirely by Dodo Payments.</p>
+<p><strong>Why:</strong> to generate and deliver your report, and to process refunds or support requests.</p>
+<p><strong>How long we keep it:</strong> anonymized order records are kept for 90 days, then deleted. Submitted URLs are used only for the scan and are not sold or shared with third parties beyond our web-data provider Context.dev.</p>
+<p><strong>Questions:</strong> message <strong>@ArOk430039 on X</strong> or use the support contact on your receipt.</p>
+<p><a href="/">Back to the audit</a> · <a href="/terms">Terms</a> · <a href="/refund">Refund policy</a></p></body></html>""")
+
+
+@app.get("/terms", response_class=HTMLResponse)
+def terms():
+    return HTMLResponse("""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Terms of service</title>
+<style>body{font:16px/1.6 system-ui;max-width:700px;margin:40px auto;padding:0 20px;color:#0f172a}</style></head><body>
+<h1>Terms of service</h1>
+<p><strong>Seller:</strong> AI Visibility Audit, operated by Amir Aitkhozhin (individual, Kazakhstan).</p>
+<p><strong>What you buy:</strong> a self-serve digital audit report for one website URL — not consulting, agency work, or ongoing client services.</p>
+<p><strong>Delivery:</strong> the 12-Point Audit is generated in about 90 seconds after payment and opens in your browser, where you can print or save it as PDF. The 3-Page Deep Audit covers up to 3 pages; your private report link stays valid for 30 days and re-runs a fresh scan when opened, so you can recheck your site once after making fixes. No email is required.</p>
+<p><strong>Refunds:</strong> see our <a href="/refund">Refund policy</a> — if the scan fails, we refund you in full.</p>
+<p><strong>Contact before buying:</strong> message <strong>@ArOk430039 on X</strong> or use the support address on your receipt.</p>
+<p><a href="/">Back to the audit</a> · <a href="/privacy">Privacy policy</a></p></body></html>""")
 
 
 @app.get("/admin", response_class=HTMLResponse)
