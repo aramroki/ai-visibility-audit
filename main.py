@@ -19,6 +19,7 @@ import requests
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.base import BaseHTTPMiddleware
 from pydantic import BaseModel
 
 from auditor import Audit, render_report, run_audit
@@ -28,6 +29,24 @@ ORDERS_FILE = BASE_DIR / "orders.json"
 STATIC_DIR = BASE_DIR / "static"
 
 app = FastAPI(title="AI Visibility & Conversion Audit")
+
+
+class SecurityHeaders(BaseHTTPMiddleware):
+    async def dispatch(self, request, call_next):
+        resp = await call_next(request)
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("X-Frame-Options", "DENY")
+        resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        resp.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        resp.headers.setdefault(
+            "Content-Security-Policy",
+            "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+            "script-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+        )
+        return resp
+
+
+app.add_middleware(SecurityHeaders)
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 _RATE: dict[str, list[float]] = {}
