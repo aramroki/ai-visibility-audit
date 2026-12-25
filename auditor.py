@@ -182,11 +182,12 @@ def run_audit(raw_url: str) -> Audit:
     imgs_with_alt = [i for i in imgs if re.search(r'\balt\s*=\s*["\'][^"\']{3,}["\']', i, re.I)]
     scripts = re.findall(r"<script\b[^>]*>", html_text, re.I | re.S)
     ext_scripts = [s for s in scripts if re.search(r'\bsrc\s*=', s, re.I)]
-    has_phone = bool(re.search(r"(?:tel:|\+?\d[\d\s\-().]{8,}\d)", html_text))
+    clean_for_phone = re.sub(r"data:image/svg\+xml[^'\"]*|<svg.*?</svg>", " ", html_text, flags=re.I | re.S)
+    has_phone = any(len(re.sub(r"\D", "", c)) >= 9
+                    for c in re.findall(r"(?:tel:|\+?\d[\d\s\-().]{8,}\d)", clean_for_phone))
     email_matches = re.findall(r"[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}", html_text, re.I)
     contact_email = next((m for m in email_matches if not any(x in m.lower() for x in ("example.com", "wixpress", "sentry", "schema.org", "domain.com", "email.com"))), "")
     has_email = bool(contact_email or re.search(r"\b(support:|contact support|help center)\b", html_text, re.I))
-    has_reviews = bool(re.search(r"\b(review|testimonial|5.star|rating|trusted by|refund policy|privacy policy|secure checkout|money.back)\b", html_text, re.I))
     has_address = bool(re.search(r"\b(address|street|avenue|road|postcode|zip|suite|worldwide|online delivery|instant delivery)\b", html_text, re.I))
     cta_hits = re.findall(r"\b(book now|get a quote|request a quote|call us|contact us|free estimate|schedule|get started|enquire|book online|get in touch|buy now|buy \d?-?page|get full report|get report|run free|start audit)\b", html_text + " " + markdown, re.I)
     faq_hits = bool(re.search(r"\b(faq|frequently asked|how much|how do i|what is)\b", html_text + " " + markdown, re.I))
@@ -227,17 +228,21 @@ def run_audit(raw_url: str) -> Audit:
         f"Brand token '{brand_word}' {'appears' if entity_ok else 'was not found'} in title/H1. Title: {page_title[:110] or '(missing)'}. H1: {h1[:110] or '(missing)'}.",
         "Put your exact business name + primary service + city in both the <title> and one single H1 so AI assistants can identify your entity unambiguously.",
         "Rewrite my homepage <title> and H1 so they clearly state: [business name], [main service], [city]. Keep under 60 and 70 characters."))
-    # 2. Schema
-    schema_pts = min(10, 4 * len(schema_types)) if schema_types else 0
+    # 2. Schema — points match the exact advice (LocalBusiness + FAQPage)
+    has_local_business = "LocalBusiness" in schema_types
+    has_faq_schema = "FAQPage" in schema_types
+    schema_pts = (4 if schema_types else 0) + (3 if has_local_business else 0) + (3 if has_faq_schema else 0)
     checks.append(_mk("schema", "Structured data / Schema.org", schema_pts, 10,
-        f"Detected JSON-LD types: {', '.join(sorted(schema_types)) or 'none'}.",
-        "Add JSON-LD for LocalBusiness/Service plus FAQPage and BreadcrumbList; include name, address, telephone, openingHours and service area.",
-        "Generate valid JSON-LD LocalBusiness + Service + FAQPage markup for this website URL: " + url))
-    # 3. Meta
-    desc_ok = 45 <= len(meta_desc) <= 165
-    title_ok = 30 <= len(page_title) <= 65
+        f"Detected JSON-LD types: {', '.join(sorted(schema_types)) or 'none'}. "
+        f"LocalBusiness: {has_local_business}; FAQPage: {has_faq_schema}.",
+        "Add JSON-LD for LocalBusiness (name, address, telephone, openingHours, service area) plus FAQPage and BreadcrumbList.",
+        "Generate valid JSON-LD LocalBusiness + FAQPage + BreadcrumbList markup for this website URL: " + url))
+    # 3. Meta — identical thresholds in check and advice
+    desc_ok = 140 <= len(meta_desc) <= 160
+    title_ok = 50 <= len(page_title) <= 60
     checks.append(_mk("meta", "Title & meta description", (5 if title_ok else 1) + (5 if desc_ok else 0), 10,
-        f"Title length {len(page_title)} chars; description length {len(meta_desc)} chars ({'ok' if desc_ok else 'missing or outside 45-165'}).",
+        f"Title length {len(page_title)} chars (target 50–60): {'ok' if title_ok else 'outside target'}; "
+        f"description length {len(meta_desc)} chars (target 140–160): {'ok' if desc_ok else 'missing or outside target'}.",
         "Write a 50–60 char title and a 140–160 char description with your main service, location and a clear benefit.",
         "Write an SEO title (55 chars) and meta description (150 chars) for " + url))
     # 4. Headings
@@ -252,17 +257,20 @@ def run_audit(raw_url: str) -> Audit:
         f"{len(imgs_with_alt)} of {len(imgs)} images have descriptive alt text ({round(alt_ratio*100)}%).",
         "Add descriptive alt text that mentions the service/location, not filenames.",
         "Write descriptive alt text for all images on " + url))
-    # 6. Trust
-    trust_signals = sum([has_phone, has_email, has_reviews, has_address, url.startswith("https://")])
-    trust = 10 if trust_signals >= 4 else trust_signals * 2
+    # 6. Trust — 2 points per actually found signal, no rounded-up 10/10
+    has_policy = bool(re.search(r"\b(refund policy|privacy policy|terms of service|terms)\b", html_text, re.I))
+    trust_signals = sum([has_phone, bool(contact_email), has_policy, has_address, url.startswith("https://")])
+    trust = trust_signals * 2
     checks.append(_mk("trust", "Contact & trust signals", trust, 10,
-        f"Phone/support: {has_phone or has_email}, trust or refund policy: {has_reviews}, service area/delivery: {has_address}, HTTPS: {url.startswith('https://')}, email: {bool(contact_email)}.",
-        "Show contact or support channel, refund/privacy policy, clear service area or delivery terms and HTTPS.",
+        f"Phone: {has_phone}, email: {bool(contact_email)}, refund/privacy policy: {has_policy}, "
+        f"address/service area: {has_address}, HTTPS: {url.startswith('https://')} ({trust_signals}/5 signals found).",
+        "Show a phone number, a real email, a refund/privacy policy, an address or service area, and HTTPS.",
         "List the exact trust elements missing on " + url + " and where to place them."))
-    # 7. CTA
-    cta_pts = min(10, 4 * len(set(x.lower() for x in cta_hits)))
+    # 7. CTA — displayed list always equals the counted phrases
+    cta_unique = sorted(set(x.lower() for x in cta_hits))
+    cta_pts = min(10, 4 * len(cta_unique))
     checks.append(_mk("cta", "Conversion calls to action", cta_pts, 10,
-        f"Found {len(set(x.lower() for x in cta_hits))} distinct CTA phrases: {', '.join(sorted(set(x.lower() for x in cta_hits))[:4]) or 'none'}.",
+        f"Found {len(cta_unique)} distinct CTA phrases: {', '.join(cta_unique) or 'none'}.",
         "Add one primary action (call / book / get quote) in the header, hero and after each service section.",
         "Suggest 3 specific CTA button labels for " + url))
     # 8. Mobile
@@ -362,5 +370,5 @@ a{{color:#0284c7}} footer{{color:#64748b;font-size:13px;margin-top:36px;border-t
 <h2>12-point breakdown</h2>{''.join(rows)}
 <h2>Competitor snapshot</h2><div class="card"><ul>{comp_rows}</ul></div>
 <h2>Copy-paste prompts for your developer or AI coding tool</h2><div class="card"><ul>{prompts}</ul></div>
-<footer>Bookmark this page URL: it is your private report link and re-runs a fresh scan when opened within 30 days. Print / Save as PDF with Ctrl/Cmd+P.<br>Data sources: {e(', '.join(audit.data_sources))}. Pricing: $29 single report / $79 deep audit.</footer>
+<footer>{'Bookmark this page URL: it is your private report link and re-runs a fresh scan when opened within 30 days (3-Page Deep Audit only). ' if plan == 'deep' else ''}Print / Save as PDF with Ctrl/Cmd+P.<br>Data sources: {e(', '.join(audit.data_sources))}. Pricing: $29 single report / $79 deep audit.</footer>
 </body></html>"""
