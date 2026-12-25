@@ -260,7 +260,7 @@ def run_audit(raw_url: str) -> Audit:
         "Show contact or support channel, refund/privacy policy, clear service area or delivery terms and HTTPS.",
         "List the exact trust elements missing on " + url + " and where to place them."))
     # 7. CTA
-    cta_pts = min(10, 3 * len(set(x.lower() for x in cta_hits)))
+    cta_pts = min(10, 4 * len(set(x.lower() for x in cta_hits)))
     checks.append(_mk("cta", "Conversion calls to action", cta_pts, 10,
         f"Found {len(set(x.lower() for x in cta_hits))} distinct CTA phrases: {', '.join(sorted(set(x.lower() for x in cta_hits))[:4]) or 'none'}.",
         "Add one primary action (call / book / get quote) in the header, hero and after each service section.",
@@ -296,10 +296,11 @@ def run_audit(raw_url: str) -> Audit:
         f"Visible text ~{words} words; FAQ / question-style phrases: {faq_hits}.",
         "Add concise Q&A blocks with direct answers (40–60 words) that AI assistants can quote.",
         "Draft 5 FAQ question+answer pairs for " + url + " using only facts visible on the site."))
-    # 12. Search/competitor visibility
-    vis_pts = min(10, 2 * len(results))
+    # 12. Search/competitor visibility (only credit if the audited domain itself appears)
+    own_in_results = any(domain in urllib.parse.urlparse(str(r.get("url") or "")).netloc for r in results)
+    vis_pts = (6 if own_in_results else 0) + min(4, len(competitors))
     checks.append(_mk("visibility", "Search & competitor visibility", vis_pts, 10,
-        f"Found {len(results)} results for '{search_query[:70]}'; {len(competitors)} competitor domains identified.",
+        f"Audited domain {'appears' if own_in_results else 'did NOT appear'} in {len(results)} results for '{search_query[:60]}'; {len(competitors)} competitor domains identified.",
         "Compare your entity and service descriptions against top-ranking local competitors; close the specific gaps above.",
         "Compare " + url + " with these competitors and list 5 concrete content gaps: " + ", ".join(c["url"] for c in competitors)))
 
