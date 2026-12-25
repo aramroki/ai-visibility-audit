@@ -50,10 +50,31 @@ app.add_middleware(SecurityHeaders)
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 _RATE: dict[str, list[float]] = {}
+ORDERS_RETENTION_SEC = 90 * 24 * 3600  # Privacy policy: delete order records after 90 days
 _ORDERS: dict[str, dict[str, Any]] = json.loads(ORDERS_FILE.read_text(encoding="utf-8")) if ORDERS_FILE.exists() else {}
 
 
+def purge_old_orders():
+    """Enforce the 90-day retention promised in /privacy."""
+    cutoff = time.time() - ORDERS_RETENTION_SEC
+    for key in list(_ORDERS.keys()):
+        val = _ORDERS[key]
+        if key == "_processed_webhooks":
+            if isinstance(val, dict):
+                for wid, ts in list(val.items()):
+                    if isinstance(ts, (int, float)) and ts < cutoff:
+                        del val[wid]
+            continue
+        created = val.get("created") if isinstance(val, dict) else None
+        if isinstance(created, (int, float)) and created < cutoff:
+            del _ORDERS[key]
+
+
+purge_old_orders()
+
+
 def save_orders():
+    purge_old_orders()
     ORDERS_FILE.write_text(json.dumps(_ORDERS, indent=1, ensure_ascii=False), encoding="utf-8")
 
 
@@ -170,7 +191,7 @@ def checkout(req: CheckRequest, request: Request):
     data = r.json()
     sid = data.get("session_id")
     if sid:
-        _ORDERS[f"_session_{sid}"] = {"token": token}
+        _ORDERS[f"_session_{sid}"] = {"token": token, "created": time.time()}
         save_orders()
     return {"mode": "live", "checkout_url": data.get("checkout_url"), "token": token, "session_id": sid}
 
@@ -303,7 +324,7 @@ def privacy():
 <p><strong>Seller:</strong> AI Visibility Audit, operated by Amir Aitkhozhin (individual, Kazakhstan).</p>
 <p><strong>What we collect:</strong> only the website URL you enter and basic payment confirmation from our payment provider (order ID, amount, date). We do not ask for your email address and we do not store card details — payments are handled entirely by Dodo Payments.</p>
 <p><strong>Why:</strong> to generate and deliver your report, and to process refunds or support requests.</p>
-<p><strong>How long we keep it:</strong> anonymized order records are kept for 90 days, then deleted. Submitted URLs are used only for the scan and are not sold or shared with third parties beyond our web-data provider Context.dev.</p>
+<p><strong>How long we keep it:</strong> anonymized order records are deleted automatically after 90 days. Submitted URLs are used only to run the scan; we do not sell them or share them with anyone except our web-data provider Context.dev.</p>
 <p><strong>Questions:</strong> email <strong><a href="mailto:aramrokofficial@gmail.com">aramrokofficial@gmail.com</a></strong> or message <strong>@ArOk430039 on X</strong>.</p>
 <p><a href="/">Back to the audit</a> · <a href="/terms">Terms</a> · <a href="/refund">Refund policy</a></p></body></html>""")
 
@@ -315,7 +336,7 @@ def terms():
 <h1>Terms of service</h1>
 <p><strong>Seller:</strong> AI Visibility Audit, operated by Amir Aitkhozhin (individual, Kazakhstan).</p>
 <p><strong>What you buy:</strong> a self-serve digital audit report for one website URL — not consulting, agency work, or ongoing client services.</p>
-<p><strong>Delivery:</strong> the 12-Point Audit is generated in about 90 seconds after payment and opens in your browser, where you can print or save it as PDF. The 3-Page Deep Audit covers up to 3 pages; your private report link stays valid for 30 days and re-runs a fresh scan when opened, so you can recheck your site once after making fixes. No email is required.</p>
+<p><strong>Delivery:</strong> right after payment you are redirected to your report page — that page's URL is your private link. The 12-Point Audit is ready in about 90 seconds and can be printed or saved as PDF. The 3-Page Deep Audit covers up to 3 pages. Bookmark your private link: opening the same URL again within 30 days re-runs a fresh scan of your site, so you can verify your fixes. No email is collected or required; if you lose the link, write to us and we will resend it after verifying your order ID.</p>
 <p><strong>Refunds:</strong> see our <a href="/refund">Refund policy</a> — if the scan fails, we refund you in full.</p>
 <p><strong>Contact before buying:</strong> email <strong><a href="mailto:aramrokofficial@gmail.com">aramrokofficial@gmail.com</a></strong> or message <strong>@ArOk430039 on X</strong>.</p>
 <p><a href="/">Back to the audit</a> · <a href="/privacy">Privacy policy</a></p></body></html>""")
