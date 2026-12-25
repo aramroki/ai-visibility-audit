@@ -112,6 +112,10 @@ def normalize_url(raw: str) -> tuple[str, str]:
         raise ValueError("That doesn't look like a valid website URL.")
     if host in ("localhost", "127.0.0.1", "0.0.0.0") or host.endswith(".local") or host.startswith("192.168."):
         raise ValueError("Public websites only.")
+    # Normalize root URLs with a trailing slash to avoid split caches / redirects
+    p = urllib.parse.urlparse(raw)
+    if p.path in ("", "/"):
+        raw = f"{p.scheme}://{p.netloc}/"
     domain = host[4:] if host.startswith("www.") else host
     return raw, domain
 
