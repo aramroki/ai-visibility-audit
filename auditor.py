@@ -50,6 +50,25 @@ class Audit:
 class ContextClient:
     def __init__(self, api_key: str | None = None):
         self.api_key = api_key or (os.getenv("CONTEXT_DEV_API_KEY") or os.getenv("CONTEXT_API_KEY") or "").strip()
+        self._usage_checked = 0
+        self._check_credits()
+
+    def _check_credits(self):
+        """Fall back to free keyless endpoints when the key has no credits left."""
+        if not self.api_key or time.time() - self._usage_checked < 600:
+            return
+        self._usage_checked = time.time()
+        try:
+            req = urllib.request.Request(
+                CONTEXT_BASE + "/org/usage",
+                headers={"Authorization": f"Bearer {self.api_key}", "User-Agent": "AI-Visibility-Audit/1.0"},
+            )
+            with urllib.request.urlopen(req, timeout=10) as r:
+                usage = json.loads(r.read().decode("utf-8", "ignore"))
+            if "credits_remaining" in usage and usage["credits_remaining"] <= 0:
+                self.api_key = ""  # keyless mode: /web/scrape + /search still work free
+        except Exception:
+            pass
 
     def _request(self, method: str, path: str, body: dict | None = None, use_cache: bool = True):
         key = f"{method}:{path}:{json.dumps(body, sort_keys=True) if body else ''}"
@@ -169,7 +188,7 @@ def run_audit(raw_url: str) -> Audit:
     has_email = bool(contact_email or re.search(r"\b(support:|contact support|help center)\b", html_text, re.I))
     has_reviews = bool(re.search(r"\b(review|testimonial|5.star|rating|trusted by|refund policy|privacy policy|secure checkout|money.back)\b", html_text, re.I))
     has_address = bool(re.search(r"\b(address|street|avenue|road|postcode|zip|suite|worldwide|online delivery|instant delivery)\b", html_text, re.I))
-    cta_hits = re.findall(r"\b(book now|get a quote|request a quote|call us|contact us|free estimate|schedule|get started|enquire|book online|get in touch|buy now|buy \d?-?page|get full report|run free|start audit)\b", html_text + " " + markdown, re.I)
+    cta_hits = re.findall(r"\b(book now|get a quote|request a quote|call us|contact us|free estimate|schedule|get started|enquire|book online|get in touch|buy now|buy \d?-?page|get full report|get report|run free|start audit)\b", html_text + " " + markdown, re.I)
     faq_hits = bool(re.search(r"\b(faq|frequently asked|how much|how do i|what is)\b", html_text + " " + markdown, re.I))
     words = len(re.findall(r"\w+", markdown or html_text))
     robots_noindex = bool(re.search(r'<meta[^>]+name=["\']robots["\'][^>]+content=["\'][^"\']*noindex', html_text, re.I))
@@ -333,7 +352,7 @@ a{{color:#0284c7}} footer{{color:#64748b;font-size:13px;margin-top:36px;border-t
 .btn{{float:right;background:#fff;color:#0f172a;border:0;border-radius:8px;padding:9px 14px;font-weight:700;cursor:pointer;font-size:13px}}
 @media print{{body{{background:#fff}} header{{background:#0f172a !important;-webkit-print-color-adjust:exact}} .btn{{display:none}}}}
 </style></head><body>
-<header><button class="btn" onclick="window.print()">Save as PDF / Print</button>
+<header><button class="btn" onclick="window.print()">Print / Save as PDF</button>
 <div class="sub">AI VISIBILITY &amp; CONVERSION AUDIT · {e(plan_label)}</div>
 <h1>{e(audit.domain)}</h1><div class="score">{audit.score}/100 <span style="font-size:16px;color:#e2e8f0">· {e(audit.grade)}</span></div>
 <div class="sub">Generated with live web data from Context.dev · {e(audit.url)}</div></header>
