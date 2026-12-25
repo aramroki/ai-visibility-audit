@@ -291,7 +291,7 @@ def refund():
 <style>body{font:16px/1.6 system-ui;max-width:700px;margin:40px auto;padding:0 20px;color:#0f172a}</style></head><body>
 <h1>Refund policy</h1><p>If our automated scan cannot produce a complete 12-point report for the submitted URL,
 we issue a full refund. Because the report is generated and delivered immediately after payment, all other sales are final.
-For help before or after buying, message <strong>@ArOk430039 on X</strong> or use the support address printed on your receipt and include your order ID.</p>
+For help before or after buying, email <strong><a href="mailto:aramrokofficial@gmail.com">aramrokofficial@gmail.com</a></strong>, message <strong>@ArOk430039 on X</strong>, or use the support address printed on your receipt and include your order ID.</p>
 <p><a href="/">Back to the audit</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a></p></body></html>""")
 
 
@@ -304,7 +304,7 @@ def privacy():
 <p><strong>What we collect:</strong> only the website URL you enter and basic payment confirmation from our payment provider (order ID, amount, date). We do not ask for your email address and we do not store card details — payments are handled entirely by Dodo Payments.</p>
 <p><strong>Why:</strong> to generate and deliver your report, and to process refunds or support requests.</p>
 <p><strong>How long we keep it:</strong> anonymized order records are kept for 90 days, then deleted. Submitted URLs are used only for the scan and are not sold or shared with third parties beyond our web-data provider Context.dev.</p>
-<p><strong>Questions:</strong> message <strong>@ArOk430039 on X</strong> or use the support contact on your receipt.</p>
+<p><strong>Questions:</strong> email <strong><a href="mailto:aramrokofficial@gmail.com">aramrokofficial@gmail.com</a></strong> or message <strong>@ArOk430039 on X</strong>.</p>
 <p><a href="/">Back to the audit</a> · <a href="/terms">Terms</a> · <a href="/refund">Refund policy</a></p></body></html>""")
 
 
@@ -317,7 +317,7 @@ def terms():
 <p><strong>What you buy:</strong> a self-serve digital audit report for one website URL — not consulting, agency work, or ongoing client services.</p>
 <p><strong>Delivery:</strong> the 12-Point Audit is generated in about 90 seconds after payment and opens in your browser, where you can print or save it as PDF. The 3-Page Deep Audit covers up to 3 pages; your private report link stays valid for 30 days and re-runs a fresh scan when opened, so you can recheck your site once after making fixes. No email is required.</p>
 <p><strong>Refunds:</strong> see our <a href="/refund">Refund policy</a> — if the scan fails, we refund you in full.</p>
-<p><strong>Contact before buying:</strong> message <strong>@ArOk430039 on X</strong> or use the support address on your receipt.</p>
+<p><strong>Contact before buying:</strong> email <strong><a href="mailto:aramrokofficial@gmail.com">aramrokofficial@gmail.com</a></strong> or message <strong>@ArOk430039 on X</strong>.</p>
 <p><a href="/">Back to the audit</a> · <a href="/privacy">Privacy policy</a></p></body></html>""")
 
 
