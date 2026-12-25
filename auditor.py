@@ -296,11 +296,12 @@ def run_audit(raw_url: str) -> Audit:
         f"Visible text ~{words} words; FAQ / question-style phrases: {faq_hits}.",
         "Add concise Q&A blocks with direct answers (40–60 words) that AI assistants can quote.",
         "Draft 5 FAQ question+answer pairs for " + url + " using only facts visible on the site."))
-    # 12. Search/competitor visibility (only credit if the audited domain itself appears)
+    # 12. Search visibility: 0 points if the audited domain is absent; competitors are informational only
     own_in_results = any(domain in urllib.parse.urlparse(str(r.get("url") or "")).netloc for r in results)
-    vis_pts = (6 if own_in_results else 0) + min(4, len(competitors))
-    checks.append(_mk("visibility", "Search & competitor visibility", vis_pts, 10,
-        f"Audited domain {'appears' if own_in_results else 'did NOT appear'} in {len(results)} results for '{search_query[:60]}'; {len(competitors)} competitor domains identified.",
+    vis_pts = 6 if own_in_results else 0
+    checks.append(_mk("visibility", "Search visibility", vis_pts, 10,
+        f"Audited domain {'appears' if own_in_results else 'did NOT appear'} in {len(results)} results for '{search_query[:60]}'. "
+        f"Competitors found (informational, no points): {len(competitors)}.",
         "Compare your entity and service descriptions against top-ranking local competitors; close the specific gaps above.",
         "Compare " + url + " with these competitors and list 5 concrete content gaps: " + ", ".join(c["url"] for c in competitors)))
 
@@ -361,5 +362,5 @@ a{{color:#0284c7}} footer{{color:#64748b;font-size:13px;margin-top:36px;border-t
 <h2>12-point breakdown</h2>{''.join(rows)}
 <h2>Competitor snapshot</h2><div class="card"><ul>{comp_rows}</ul></div>
 <h2>Copy-paste prompts for your developer or AI coding tool</h2><div class="card"><ul>{prompts}</ul></div>
-<footer>Data sources: {e(', '.join(audit.data_sources))}. Export this page as PDF with Ctrl/Cmd+P. Pricing: $29 single report / $79 deep audit.</footer>
+<footer>Bookmark this page URL: it is your private report link and re-runs a fresh scan when opened within 30 days. Print / Save as PDF with Ctrl/Cmd+P.<br>Data sources: {e(', '.join(audit.data_sources))}. Pricing: $29 single report / $79 deep audit.</footer>
 </body></html>"""
